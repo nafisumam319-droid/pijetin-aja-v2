@@ -1,0 +1,84 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum QueueStatus {
+  MENUNGGU
+  DIPANGGIL
+  DILAYANI
+  DILEWATI
+  SELESAI
+  DIBATALKAN
+}
+
+model Therapist {
+  id           String   @id @default(cuid())
+  name         String
+  username     String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  practices    Practice[]
+}
+
+model Practice {
+  id          String    @id @default(cuid())
+  therapistId String
+  date        DateTime  @db.Date
+  isOpen      Boolean   @default(false)
+  openingTime String
+  closingTime String
+  quota       Int
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  therapist   Therapist @relation(fields: [therapistId], references: [id], onDelete: Cascade)
+  queues      Queue[]
+
+  @@unique([therapistId, date])
+  @@index([date, isOpen])
+}
+
+model Service {
+  id              String   @id @default(cuid())
+  name            String   @unique
+  durationMinutes Int
+  price           Int
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  queues          Queue[]
+
+  @@index([active])
+}
+
+model Queue {
+  id               String      @id @default(cuid())
+  practiceId       String
+  serviceId        String?
+  number           Int
+  token            String      @unique
+  customerName     String
+  customerPhone    String?
+  ipHash           String?
+  serviceName      String
+  durationMinutes  Int
+  priceAtBooking   Int
+  status           QueueStatus @default(MENUNGGU)
+  calledAt         DateTime?
+  completedAt      DateTime?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  practice         Practice    @relation(fields: [practiceId], references: [id], onDelete: Cascade)
+  service          Service?    @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+
+  @@unique([practiceId, number])
+  @@index([practiceId, status])
+  @@index([ipHash, createdAt])
+  @@index([createdAt])
+}
